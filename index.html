@@ -45,6 +45,8 @@ li{display:flex;gap:8px;padding:6px 4px;border-bottom:1px solid var(--c6)}
 li .n{width:32px;opacity:.7}li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li.me{background:var(--c4);font-weight:700}
 input{width:100%;padding:11px;border-radius:0;border:2px solid var(--c2);background:var(--c5);color:var(--ink);font-size:16px;margin:8px 0}
 .hide{display:none}
+.statusbar{background:var(--c1);color:#FFF3D6;border:1px solid var(--gold);text-align:center;padding:8px;margin-bottom:10px;font-size:14px}
+li .nm small{display:block;font-weight:400;font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis}
 </style></head><body><div class="wrap">
 <header><h1>⚡ Урок зельеварения</h1><p>«Торжественно клянусь, что замышляю шалость»</p></header>
 
@@ -60,6 +62,7 @@ input{width:100%;padding:11px;border-radius:0;border:2px solid var(--c2);backgro
 <div class="stat"><b id="round">1</b><span>Урок</span></div>
 <div class="stat"><b id="tries">0</b><span>Попытки</span></div>
 </div>
+<div class="statusbar" id="status"></div>
 <div class="board"><div class="row" id="slots"></div></div>
 <div class="msg" id="msg">Выберите колбочку и нажмите на ячейку</div>
 <div class="tray"><p>Ингредиенты урока</p><div class="row" id="tray"></div></div>
@@ -82,7 +85,7 @@ function newRound(){
  $('msg').textContent=`Урок ${round}: склянок — ${n}. Расставьте их в нужном порядке!`;draw();
 }
 function draw(){
- $('score').textContent=total;$('round').textContent=round;$('tries').textContent=tries;
+ $('score').textContent=total;$('round').textContent=round;$('tries').textContent=tries;$('status').textContent='🎓 '+statusOf(done)+' · до нового статуса: '+(5-done%5)+' ур.';
  $('slots').innerHTML=cur.map((c,i)=>`<div class="slot ${locked[i]?'locked':wrong[i]?'wrong':''}" data-i="${i}">${locked[i]?'<span class="mark">✓</span>':wrong[i]?'<span class="mark">✗</span>':''}${c!==null?flask(c):''}</div>`).join('');
  $('tray').innerHTML=set.map(c=>`<div class="opt ${sel===c?'sel':''} ${cur.includes(c)?'used':''}" data-c="${c}">${flask(c)}</div>`).join('');
  $('check').disabled=cur.some(c=>c===null);
@@ -97,7 +100,7 @@ $('check').onclick=()=>{
  cur.forEach((c,i)=>{if(locked[i])return;if(c===secret[i]){locked[i]=true;gain++;}else{wrong[i]=true;bad++}});
  total+=gain;draw();
  if(locked.every(Boolean)){
-  $('msg').textContent=`✨ Превосходно! +${gain} баллов. Следующий урок…`;save();$('check').disabled=true;
+  done=round;draw();$('msg').textContent=done%5===0?`🏅 Новый статус: ${statusOf(done)}! +${gain} баллов`:`✨ Превосходно! +${gain} баллов. Следующий урок…`;save();$('check').disabled=true;
   setTimeout(()=>{round++;newRound()},1600);
  }else{
   $('msg').textContent=`Верно: +${gain} баллов. Не те зелья (✗) убираем — попробуйте снова.`;
@@ -105,6 +108,10 @@ $('check').onclick=()=>{
   setTimeout(()=>{cur=cur.map((c,i)=>wrong[i]?null:c);wrong=wrong.map(()=>false);draw()},1100);
  }};
 $('leave').onclick=()=>{save();$('game').classList.add('hide');$('login').classList.remove('hide');$('msg').textContent=''};
+/* ===== PROGRESS ===== */
+let done=0,savedKey="";
+const STATUSES=["Первокурсник","Ученик зельевара","Помощник профессора","Знаток зелий","Старший зельевар","Мастер зелий","Хранитель котла","Гранд-мастер","Архимаг зельеварения","Легенда Хогвартса"];
+function statusOf(n){return STATUSES[Math.min(Math.floor(n/5),STATUSES.length-1)]}
 /* ===== SUPABASE ===== */
 const SUPABASE_URL="https://zdvkdleeiuopjtjutaum.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_5U__4qiFa4e_Jh3biQ3TQw_4HHeQpBk";
@@ -114,23 +121,25 @@ try{uid=localStorage.getItem('zelye_pid');if(!uid){uid=crypto.randomUUID();local
 const off=m=>{$('top').innerHTML='<li><span class="nm">'+m+'</span></li>'};
 async function loadTop(){
  if(!sb||SUPABASE_URL.includes('ВАШ'))return off('Рейтинг не настроен');
- const {data,error}=await sb.from('scores').select('player_id,name,score').order('score',{ascending:false}).limit(100);
+ const {data,error}=await sb.from('scores').select('player_id,name,score,lessons').order('score',{ascending:false}).limit(100);
  if(error){console.error(error);return off('Рейтинг недоступен')}
  renderTop((data||[]).map(r=>({id:r.player_id,data:()=>r})));
 }
 let busy=false;
 async function save(){
- if(!sb||total===saved||busy)return;busy=true;const t=total;
- try{const {error}=await sb.rpc('submit_score',{p_player_id:uid,p_name:name,p_score:t});
- if(error)console.error(error);else{saved=t;loadTop()}}catch(e){console.error(e)}
+ const key=total+':'+done;
+ if(!sb||key===savedKey||busy)return;busy=true;const t=total,d=done;
+ try{const {error}=await sb.rpc('submit_score',{p_player_id:uid,p_name:name,p_score:t,p_lessons:d});
+ if(error)console.error(error);else{savedKey=t+':'+d;loadTop()}}catch(e){console.error(e)}
  busy=false}
 $('start').onclick=async()=>{
- name=$('nick').value.trim()||'Волшебник';total=0;round=1;saved=0;
- try{if(sb){const {data}=await sb.from('scores').select('score').eq('player_id',uid).maybeSingle();if(data){total=data.score||0;saved=total}}}catch(e){}
- $('login').classList.add('hide');$('game').classList.remove('hide');newRound();};
+ name=$('nick').value.trim()||'Волшебник';total=0;done=0;round=1;savedKey="";
+ try{if(sb){const {data}=await sb.from('scores').select('score,lessons').eq('player_id',uid).maybeSingle();
+  if(data){total=data.score||0;done=data.lessons||0;round=done+1;savedKey=total+':'+done}}}catch(e){}
+ $('login').classList.add('hide');$('game').classList.remove('hide');newRound();save();};
 function renderTop(docs){
  if(!docs.length){$('top').innerHTML='<li><span class="nm">Пока никого. Станьте первым!</span></li>';return}
- $('top').innerHTML=docs.map((d,i)=>{const x=d.data();const el=document.createElement('span');el.textContent=x.name||'Волшебник';
-  return `<li class="${d.id===uid?'me':''}"><span class="n">${i+1}</span><span class="nm">${el.innerHTML}</span><span>${+x.score||0}</span></li>`}).join('')}
+ $('top').innerHTML=docs.map((d,i)=>{const x=d.data();const el=document.createElement('span');el.textContent=x.name||'Волшебник';const L=+x.lessons||0;
+  return `<li class="${d.id===uid?'me':''}"><span class="n">${i+1}</span><span class="nm">${el.innerHTML}<small>${statusOf(L)} · уроков: ${L}</small></span><span>${+x.score||0}</span></li>`}).join('')}
 loadTop();setInterval(loadTop,20000);
 </script></body></html>
