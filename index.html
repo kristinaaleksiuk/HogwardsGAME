@@ -108,11 +108,11 @@ $('check').onclick=()=>{
   setTimeout(()=>{cur=cur.map((c,i)=>wrong[i]?null:c);wrong=wrong.map(()=>false);draw()},1100);
  }};
 $('leave').onclick=()=>{save();$('game').classList.add('hide');$('login').classList.remove('hide');$('msg').textContent=''};
-
+/* ===== PROGRESS ===== */
 let done=0,savedKey="";
 const STATUSES=["Первокурсник","Ученик зельевара","Помощник профессора","Знаток зелий","Старший зельевар","Мастер зелий","Хранитель котла","Гранд-мастер","Архимаг зельеварения","Легенда Хогвартса"];
 function statusOf(n){return STATUSES[Math.min(Math.floor(n/5),STATUSES.length-1)]}
-
+/* ===== SUPABASE ===== */
 const SUPABASE_URL="https://zdvkdleeiuopjtjutaum.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_5U__4qiFa4e_Jh3biQ3TQw_4HHeQpBk";
 let sb=null;
@@ -121,7 +121,7 @@ try{uid=localStorage.getItem('zelye_pid');if(!uid){uid=crypto.randomUUID();local
 const off=m=>{$('top').innerHTML='<li><span class="nm">'+m+'</span></li>'};
 async function loadTop(){
  if(!sb||SUPABASE_URL.includes('ВАШ'))return off('Рейтинг не настроен');
- const {data,error}=await sb.from('scores').select('player_id,name,score,lessons').order('score',{ascending:false}).limit(100);
+ const {data,error}=await sb.from('Potter').select('player_id,name,score,lessons').order('score',{ascending:false}).limit(100);
  if(error){console.error(error);return off('Рейтинг недоступен')}
  renderTop((data||[]).map(r=>({id:r.player_id,data:()=>r})));
 }
@@ -134,7 +134,7 @@ async function save(){
  busy=false}
 $('start').onclick=async()=>{
  name=$('nick').value.trim()||'Волшебник';total=0;done=0;round=1;savedKey="";
- try{if(sb){const {data}=await sb.from('scores').select('score,lessons').eq('player_id',uid).maybeSingle();
+ try{if(sb){const {data}=await sb.from('Potter').select('score,lessons').eq('player_id',uid).maybeSingle();
   if(data){total=data.score||0;done=data.lessons||0;round=done+1;savedKey=total+':'+done}}}catch(e){}
  $('login').classList.add('hide');$('game').classList.remove('hide');newRound();save();};
 function renderTop(docs){
