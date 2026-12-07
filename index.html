@@ -45,9 +45,10 @@ li{display:flex;gap:8px;padding:6px 4px;border-bottom:1px solid var(--c6)}
 li .n{width:32px;opacity:.7}li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li.me{background:var(--c4);font-weight:700}
 input{width:100%;padding:11px;border-radius:0;border:2px solid var(--c2);background:var(--c5);color:var(--ink);font-size:16px;margin:8px 0}
 .hide{display:none}
+#mbtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;z-index:5;width:42px;height:42px;font-size:20px;background:var(--c1);color:#FFF3D6;border:1px solid var(--gold);cursor:pointer;padding:0}
 .statusbar{background:var(--c1);color:#FFF3D6;border:1px solid var(--gold);text-align:center;padding:8px;margin-bottom:10px;font-size:14px}
 li .nm small{display:block;font-weight:400;font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis}
-</style></head><body><div class="wrap">
+</style></head><body><button id="mbtn" title="Музыка" aria-label="Музыка">🔊</button><audio id="bgm" src="music.mp3" loop preload="auto"></audio><div class="wrap">
 <header><h1>⚡ Урок зельеварения</h1><p>«Торжественно клянусь, что замышляю шалость»</p></header>
 
 <div id="login" class="card">
@@ -142,4 +143,14 @@ function renderTop(docs){
  $('top').innerHTML=docs.map((d,i)=>{const x=d.data();const el=document.createElement('span');el.textContent=x.name||'Волшебник';const L=+x.lessons||0;
   return `<li class="${d.id===uid?'me':''}"><span class="n">${i+1}</span><span class="nm">${el.innerHTML}<small>${statusOf(L)} · уроков: ${L}</small></span><span>${+x.score||0}</span></li>`}).join('')}
 loadTop();setInterval(loadTop,20000);
+
+/* ===== МУЗЫКА ===== */
+const bgm=$('bgm');let musicOn=true;
+try{musicOn=localStorage.getItem('zelye_music')!=='0'}catch(e){}
+function setMusic(on){musicOn=on;try{localStorage.setItem('zelye_music',on?'1':'0')}catch(e){}
+ $('mbtn').textContent=on?'🔊':'🔇';if(on){bgm.volume=.35;bgm.play().catch(()=>{})}else bgm.pause()}
+$('mbtn').onclick=e=>{e.stopPropagation();setMusic(!musicOn)};
+$('mbtn').textContent=musicOn?'🔊':'🔇';
+document.addEventListener('pointerdown',()=>{if(musicOn&&bgm.paused){bgm.volume=.35;bgm.play().catch(()=>{})}},{once:true});
+bgm.onerror=()=>{$('mbtn').style.display='none'};
 </script></body></html>
